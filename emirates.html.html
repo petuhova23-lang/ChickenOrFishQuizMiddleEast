@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emirates — Chicken or Fish</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, #D71920 0%, #8B0000 100%);
+    min-height: 100vh; display: flex; justify-content: center; align-items: center;
+    padding: 20px; overflow: hidden; position: relative;
+  }
+  .snow { position: fixed; top: -10px; color: #fff; opacity: 0.7; pointer-events: none; user-select: none; z-index: 1; animation: fall linear infinite; }
+  @keyframes fall { 0%{transform:translateY(-10vh) rotate(0deg)} 100%{transform:translateY(110vh) rotate(360deg)} }
+  .game { position: relative; z-index: 2; background: #fff; border-radius: 24px; padding: 32px; max-width: 560px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,0.3); text-align: center; }
+  .hero { font-size: 64px; margin-bottom: 8px; transition: transform 0.3s; }
+  .hero.hit { animation: shake 0.4s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-10px) rotate(-5deg)} 75%{transform:translateX(10px) rotate(5deg)} }
+  .hearts { font-size: 28px; letter-spacing: 4px; margin-bottom: 20px; }
+  .hearts .lost { opacity: 0.2; }
+  .progress { font-size: 13px; color: #888; margin-bottom: 8px; }
+  .question { font-size: 18px; font-weight: 600; color: #333; margin-bottom: 24px; min-height: 72px; }
+  .options { display: grid; gap: 12px; }
+  .option { padding: 16px; border: 2px solid #e0e0e0; border-radius: 12px; background: #fafafa; font-size: 15px; cursor: pointer; transition: all 0.2s; text-align: left; }
+  .option:hover:not(:disabled) { border-color: #D71920; background: #fff5f5; transform: translateY(-2px); }
+  .option:disabled { cursor: default; }
+  .option.correct { border-color: #4caf50; background: #e8f5e9; color: #2e7d32; }
+  .option.wrong { border-color: #f44336; background: #ffebee; color: #c62828; }
+  .feedback { margin-top: 20px; font-weight: 600; min-height: 24px; }
+  .feedback.good { color: #4caf50; } .feedback.bad { color: #f44336; }
+  .btn { margin-top: 24px; padding: 14px 32px; border: none; border-radius: 12px; background: #D71920; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
+  .btn:hover { background: #b0151a; }
+  .screen { display: none; } .screen.active { display: block; }
+  .final-score { font-size: 20px; color: #555; margin: 16px 0; }
+  .final-emoji { font-size: 72px; }
+  .sound-toggle { position: absolute; top: 16px; right: 16px; background: #f0f0f0; border: none; border-radius: 50%; width: 40px; height: 40px; font-size: 18px; cursor: pointer; }
+  .brand { font-size: 12px; color: #D71920; font-weight: 700; letter-spacing: 1px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="game">
+  <button class="sound-toggle" id="soundToggle" onclick="toggleSound()">🔊</button>
+  <div id="startScreen" class="screen active">
+    <div class="hero">👩‍✈️</div>
+    <h2 style="margin-bottom:6px;color:#D71920;">Emirates</h2>
+    <div class="brand">CHICKEN OR FISH</div>
+    <p style="color:#666;margin:16px 0 24px;">Cabin Crew Interview Quiz — 5 hearts ❤️</p>
+    <button class="btn" onclick="startGame()">Start</button>
+  </div>
+  <div id="gameScreen" class="screen">
+    <div id="hero" class="hero">👩‍✈️</div>
+    <div id="hearts" class="hearts"></div>
+    <div id="progress" class="progress"></div>
+    <div id="question" class="question"></div>
+    <div id="options" class="options"></div>
+    <div id="feedback" class="feedback"></div>
+  </div>
+  <div id="endScreen" class="screen">
+    <div id="finalEmoji" class="final-emoji"></div>
+    <h2 id="finalTitle" style="margin-bottom:12px;"></h2>
+    <div id="finalScore" class="final-score"></div>
+    <button class="btn" onclick="restart()">Play Again</button>
+    <div class="brand">CHICKEN OR FISH</div>
+  </div>
+</div>
+<script>
+let audioCtx=null,soundOn=true;
+function getAudioCtx(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();return audioCtx;}
+function playTone(f,d,t='sine',v=0.15,dl=0){if(!soundOn)return;const c=getAudioCtx(),o=c.createOscillator(),g=c.createGain();o.type=t;o.frequency.setValueAtTime(f,c.currentTime+dl);g.gain.setValueAtTime(v,c.currentTime+dl);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+dl+d);o.connect(g);g.connect(c.destination);o.start(c.currentTime+dl);o.stop(c.currentTime+dl+d);}
+function soundCorrect(){playTone(523.25,0.12,'sine',0.15,0);playTone(659.25,0.12,'sine',0.15,0.1);playTone(783.99,0.2,'sine',0.15,0.2);}
+function soundWrong(){playTone(220,0.18,'sawtooth',0.1,0);playTone(160,0.3,'sawtooth',0.1,0.12);}
+function soundClick(){playTone(600,0.05,'square',0.05);}
+function soundWin(){[523.25,659.25,783.99,1046.5].forEach((f,i)=>playTone(f,0.15,'sine',0.15,i*0.12));playTone(1318.5,0.4,'sine',0.15,0.5);}
+function soundLose(){[392,329.63,261.63,196].forEach((f,i)=>playTone(f,0.25,'triangle',0.15,i*0.2));}
+function toggleSound(){soundOn=!soundOn;document.getElementById('soundToggle').textContent=soundOn?'🔊':'🔇';if(soundOn)playTone(660,0.08,'sine',0.1);}
+const QUESTIONS=[
+  {q:"Why do you want to work for Emirates?",options:["Because Emirates stands for excellence and luxury in aviation","Because it is the only airline in Dubai","Because they pay the highest salary","Because I want free travel"],correct:0},
+  {q:"A guest is upset about a delay. What do you do?",options:["Ignore them until the delay is fixed","Stay calm, apologize, offer a drink, keep them informed","Tell them it is not your fault","Ask them to complain to the manager"],correct:1},
+  {q:"How do you handle pressure?",options:["I get stressed easily","I stay organized, focus on priorities, keep positive","I avoid difficult situations","I ask others to handle it"],correct:1},
+  {q:"A passenger refuses to fasten their seatbelt. What do you do?",options:["Let them be, it is their choice","Politely remind them it is mandatory for safety; if they still refuse, inform the Purser","Shout at them","Physically force them"],correct:1},
+  {q:"What does exceptional service mean to you?",options:["Following the script exactly","Making every passenger feel valued — anticipating needs, showing empathy, genuine smile","Serving food quickly","Only helping first class"],correct:1},
+  {q:"How would you calm a nervous flyer?",options:["Tell them to get over it","Speak softly, reassure them of safety, offer water or conversation, check on them","Ignore them","Give them alcohol"],correct:1},
+  {q:"Why should Emirates hire you?",options:["Because I am professional, calm under pressure, passionate about world-class service","Because I have a passport","Because I like airplanes","Because my friend works there"],correct:0},
+  {q:"What would you do if a team member disagrees with you?",options:["Argue loudly","Stay calm, discuss privately, listen to their view, find a solution together","Report them immediately","Ignore them"],correct:1}
+];
+const MAX_HP=5;let hp,index,answered;
+const heroEl=document.getElementById('hero'),heartsEl=document.getElementById('hearts'),progressEl=document.getElementById('progress'),questionEl=document.getElementById('question'),optionsEl=document.getElementById('options'),feedbackEl=document.getElementById('feedback');
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+function startGame(){hp=MAX_HP;index=0;showScreen('gameScreen');renderHearts();renderQuestion();}
+function renderHearts(){heartsEl.innerHTML='';for(let i=0;i<MAX_HP;i++){const s=document.createElement('span');s.textContent=i<hp?'❤️':'🤍';s.className=i<hp?'':'lost';heartsEl.appendChild(s);}}
+function renderQuestion(){answered=false;feedbackEl.textContent='';feedbackEl.className='feedback';if(index>=QUESTIONS.length){endGame(true);return;}const item=QUESTIONS[index];progressEl.textContent=`Question ${index+1} of ${QUESTIONS.length}`;questionEl.textContent=item.q;optionsEl.innerHTML='';item.options.forEach((opt,i)=>{const b=document.createElement('button');b.className='option';b.textContent=opt;b.onclick=()=>selectAnswer(i,b);optionsEl.appendChild(b);});}
+function selectAnswer(choice,btn){if(answered)return;answered=true;soundClick();const item=QUESTIONS[index],buttons=optionsEl.querySelectorAll('.option');buttons.forEach(b=>b.disabled=true);if(choice===item.correct){btn.classList.add('correct');feedbackEl.textContent='✅ Correct!';feedbackEl.className='feedback good';soundCorrect();}else{btn.classList.add('wrong');buttons[item.correct].classList.add('correct');hp--;renderHearts();heroEl.classList.add('hit');setTimeout(()=>heroEl.classList.remove('hit'),400);feedbackEl.textContent=`❌ Correct: ${item.options[item.correct]}`;feedbackEl.className='feedback bad';soundWrong();}index++;if(hp<=0)setTimeout(()=>endGame(false),900);else setTimeout(renderQuestion,1200);}
+function endGame(win){showScreen('endScreen');const e=document.getElementById('finalEmoji'),t=document.getElementById('finalTitle'),s=document.getElementById('finalScore');if(win){e.textContent='🏆';t.textContent='You did it!';s.textContent=`You kept ${hp} of ${MAX_HP} hearts!`;soundWin();}else{e.textContent='💔';t.textContent='Game Over';s.textContent=`You reached question ${index} of ${QUESTIONS.length}.`;soundLose();}}
+function restart(){startGame();}
+// Снежинки
+for(let i=0;i<30;i++){const s=document.createElement('div');s.className='snow';s.textContent=['❄','❅','❆','✻'][Math.floor(Math.random()*4)];s.style.left=Math.random()*100+'vw';s.style.fontSize=(8+Math.random()*14)+'px';s.style.animationDuration=(6+Math.random()*8)+'s';s.style.animationDelay=(-Math.random()*10)+'s';s.style.opacity=0.3+Math.random()*0.5;document.body.appendChild(s);}
+</script>
+</body>
+</html>
